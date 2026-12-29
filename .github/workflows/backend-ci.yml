@@ -1,0 +1,60 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, ready_for_review]
+    paths:
+      - '.github/workflows/backend-ci.yml'
+      - 'app/api/**'
+      - 'src/server/**'
+      - 'supabase/**'
+      - 'tests/backend/**'
+      - 'e2e/integration/**'
+      - 'playwright.config.ts'
+      - 'tests/contract.test.ts'
+      - 'docs/openapi.yaml'
+      - 'package*.json'
+      - 'tsconfig.json'
+      - 'next.config.*'
+      - 'vite.config.*'
+      - 'vitest.config.*'
+      - 'wrangler.jsonc'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    if: github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      - name: Check Docker and backend prerequisites
+        run: |
+          docker version
+          test -f tests/backend/ci.sh
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Install Chromium and Linux dependencies for Playwright
+        run: npx --no-install playwright install --with-deps chromium
+
+      # ci.sh starts a disposable local Supabase with Kong. verify.sh builds
+      # and tests Next.js first, stops it, then builds and tests Workers.
+      - name: Verify backend on Next.js and Workers
+        run: bash tests/backend/ci.sh

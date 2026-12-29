@@ -1,0 +1,379 @@
+openapi: 3.0.3
+info:
+  title: SCOPELOCK
+  version: 0.2.0
+  description: |
+    Contrato previsto. Cada organización corresponde a una agencia.
+    Listas completas del MVP en orden cronológico por fecha e id.
+    Solo se incluyen recursos visibles. Las respuestas privadas usan Cache-Control no-store.
+    UUID inválido o JSON ilegible produce 400. Datos fuera del esquema producen 422.
+    Ninguna mutación acepta identidad de actor, rol ni estado de destino arbitrario.
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+paths:
+  /me:
+    get:
+      operationId: getMe
+      summary: Consultar la identidad autenticada y sus membresías activas
+      description: |
+        Tras iniciar sesión en Supabase Auth, enviar el JWT de acceso como Bearer.
+        Elegir una organización devuelta para las rutas con orgId. Sin membresías
+        activas se devuelve 200 con memberships vacío y sin acceso a organizaciones.
+        Cada petición vuelve a comprobar la membresía y el rol bajo RLS.
+      responses:
+        '200':
+          description: Identidad del titular del JWT y solo sus membresías activas
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/clients:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+    get:
+      operationId: listClients
+      summary: Listar clientes de la organización para el rol agency
+      description: |
+        Solo agency con membresía activa en orgId puede listar clientes.
+        Un miembro activo con rol client recibe 403. Una organización inexistente
+        o sin membresía activa del usuario produce 404.
+      responses:
+        '200':
+          description: Clientes de esta organización o lista vacía si no hay clientes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Client' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+    get:
+      operationId: listProjects
+      summary: Listar proyectos de la agencia o solo los del cliente autenticado
+      responses:
+        '200':
+          description: Proyectos visibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Project' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        default: { $ref: '#/components/responses/Internal' }
+    post:
+      operationId: createProject
+      summary: Crear proyecto para un cliente de la misma organización (agencia)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewProject' }
+      responses:
+        '201':
+          description: Proyecto creado con los totales iniciales
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects/{projectId}:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: getProject
+      summary: Consultar presupuesto y fecha base y vigentes del proyecto visible
+      responses:
+        '200':
+          description: Detalle del proyecto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Project' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects/{projectId}/changes:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listChanges
+      summary: Consultar solicitudes completas del proyecto (sin borradores para clientes)
+      responses:
+        '200':
+          description: Cambios visibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Change' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        default: { $ref: '#/components/responses/Internal' }
+    post:
+      operationId: createChange
+      summary: Registrar un borrador con impacto económico y temporal (agencia)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NewChange' }
+      responses:
+        '201': { $ref: '#/components/responses/Changed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects/{projectId}/changes/{changeId}/submit:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Change'
+    post:
+      operationId: submitChange
+      summary: Pasar de draft a submitted (agencia)
+      responses:
+        '200': { $ref: '#/components/responses/Changed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects/{projectId}/changes/{changeId}/decision:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+      - $ref: '#/components/parameters/Project'
+      - $ref: '#/components/parameters/Change'
+    post:
+      operationId: decideChange
+      summary: Aprobar o rechazar una solicitud submitted (cliente asignado)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [decision]
+                  properties:
+                    decision: { type: string, enum: [approved] }
+                - type: object
+                  additionalProperties: false
+                  required: [decision, reason]
+                  properties:
+                    decision: { type: string, enum: [rejected] }
+                    reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '200': { $ref: '#/components/responses/Changed' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Invalid' }
+        default: { $ref: '#/components/responses/Internal' }
+  /organizations/{orgId}/projects/{projectId}/events:
+    parameters:
+      - $ref: '#/components/parameters/Org'
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listEvents
+      summary: Leer el historial del proyecto en orden de secuencia, ocultando borradores al cliente
+      responses:
+        '200':
+          description: Eventos visibles
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/Hidden' }
+        default: { $ref: '#/components/responses/Internal' }
+components:
+  securitySchemes:
+    bearer: { type: http, scheme: bearer, bearerFormat: JWT }
+  parameters:
+    Org:
+      name: orgId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    Project:
+      name: projectId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    Change:
+      name: changeId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+  schemas:
+    Id: { type: string, format: uuid }
+    Title: { type: string, minLength: 1, maxLength: 160, pattern: '\S' }
+    Reason: { type: string, minLength: 1, maxLength: 1000, pattern: '\S' }
+    Cents: { type: integer, minimum: 0, maximum: 9007199254740991, description: Céntimos de EUR }
+    Me:
+      type: object
+      additionalProperties: false
+      required: [userId, memberships]
+      properties:
+        userId:
+          type: string
+          format: uuid
+          description: Identificador del usuario autenticado en Supabase Auth
+        memberships:
+          type: array
+          description: Una entrada por organización con membresía activa del usuario
+          items: { $ref: '#/components/schemas/Membership' }
+    Membership:
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required: [organization, role]
+          properties:
+            organization: { $ref: '#/components/schemas/Organization' }
+            role: { type: string, enum: [agency] }
+        - type: object
+          additionalProperties: false
+          required: [organization, role, clientId]
+          properties:
+            organization: { $ref: '#/components/schemas/Organization' }
+            role: { type: string, enum: [client] }
+            clientId: { $ref: '#/components/schemas/Id' }
+    Organization:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1 }
+    Client:
+      type: object
+      additionalProperties: false
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string, minLength: 1 }
+    NewProject:
+      type: object
+      additionalProperties: false
+      required: [name, clientId, baseBudgetCents, baseDueDate]
+      properties:
+        name: { $ref: '#/components/schemas/Title' }
+        clientId: { $ref: '#/components/schemas/Id' }
+        baseBudgetCents: { $ref: '#/components/schemas/Cents' }
+        baseDueDate: { type: string, format: date }
+    Project:
+      type: object
+      additionalProperties: false
+      required: [id, organizationId, base, budgetCents, dueDate]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        organizationId: { $ref: '#/components/schemas/Id' }
+        base: { $ref: '#/components/schemas/NewProject' }
+        budgetCents: { $ref: '#/components/schemas/Cents' }
+        dueDate: { type: string, format: date }
+    NewChange:
+      type: object
+      additionalProperties: false
+      required: [title, scope, extraCents, extraDays]
+      properties:
+        title: { $ref: '#/components/schemas/Title' }
+        scope: { type: string, minLength: 1, maxLength: 5000, pattern: '\S' }
+        extraCents: { $ref: '#/components/schemas/Cents' }
+        extraDays: { type: integer, minimum: 0, maximum: 3650, description: Días naturales }
+    Change:
+      type: object
+      additionalProperties: false
+      required: [id, projectId, proposal, status]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        projectId: { $ref: '#/components/schemas/Id' }
+        proposal: { $ref: '#/components/schemas/NewChange' }
+        status: { type: string, enum: [draft, submitted, approved, rejected] }
+        reason: { $ref: '#/components/schemas/Reason' }
+      description: reason presente exclusivamente en rejected
+    Event:
+      type: object
+      additionalProperties: false
+      required: [sequence, actorId, occurredAt, kind, projectId]
+      description: Cada evento de cambio contiene su instantánea change. El alta del proyecto incluye base.
+      properties:
+        sequence: { type: integer, minimum: 1 }
+        actorId: { $ref: '#/components/schemas/Id' }
+        occurredAt: { type: string, format: date-time }
+        kind: { type: string, enum: [project_created, drafted, submitted, approved, rejected] }
+        projectId: { $ref: '#/components/schemas/Id' }
+        change: { $ref: '#/components/schemas/Change' }
+        base: { $ref: '#/components/schemas/NewProject' }
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code: { type: string, enum: [bad_request, unauthorized, forbidden, not_found, conflict, invalid, internal] }
+        message: { type: string, minLength: 1 }
+  responses:
+    Changed:
+      description: Solicitud tras la operación
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Change' }
+    BadRequest:
+      description: bad_request · UUID o JSON ilegible
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Unauthorized:
+      description: unauthorized · token ausente o inválido
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Forbidden:
+      description: forbidden · rol sin permiso en recurso visible
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Hidden:
+      description: not_found · recurso inexistente o no visible
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: conflict · transición inválida o totales fuera de rango
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Invalid:
+      description: invalid · campos inválidos
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Internal:
+      description: internal · fallo interno sin detalles privados
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }

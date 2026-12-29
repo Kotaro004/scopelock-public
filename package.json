@@ -1,0 +1,49 @@
+{
+  "name": "scopelock",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.121.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@apidevtools/swagger-parser": "13.1.1",
+    "@cloudflare/vite-plugin": "1.72.4",
+    "@playwright/test": "1.66.1",
+    "@tailwindcss/postcss": "4.3.5",
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.4.0",
+    "@vitejs/plugin-rsc": "0.5.41",
+    "postcss": "8.5.35",
+    "postgres": "4.4.0",
+    "react-server-dom-webpack": "19.3.1",
+    "tailwindcss": "4.3.5",
+    "typescript": "5.9.3",
+    "vinext": "1.4.9",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "next typegen && tsc --noEmit",
+    "compat": "vinext check",
+    "build:worker": "vite build",
+    "preview:worker": "vite preview --host 127.0.0.1 --port 8787 --strictPort",
+    "test": "vitest run --config vitest.config.ts",
+    "test:e2e": "playwright test",
+    "test:worker": "TEST_WORKER=1 playwright test",
+    "test:integration": "TEST_INTEGRATION=1 playwright test",
+    "test:integration:worker": "TEST_INTEGRATION=1 TEST_WORKER=1 playwright test"
+  }
+}

@@ -1,0 +1,95 @@
+@import "tailwindcss";
+
+/* Archivo es variable en peso y anchura: la anchura distingue títulos y totales del texto. */
+@font-face {
+  font-family: "Archivo";
+  font-style: normal;
+  font-weight: 400 700;
+  font-stretch: 100% 125%;
+  font-display: swap;
+  src: url("./fonts/archivo-latin.woff2") format("woff2");
+}
+
+@theme {
+  --font-sans: "Archivo", "Helvetica Neue", Arial, sans-serif;
+
+  --color-sheet: #ffffff;
+  --color-desk: #eef2f0;
+  --color-rule: #d2dbd6;
+  /* 3:1 sobre sheet y desk para los límites de los controles */
+  --color-edge: #75857d;
+  --color-ink: #16261f;
+  --color-soft: #50605a;
+  --color-bottle: #124536;
+  --color-bottle-deep: #0b3227;
+  --color-ochre: #7d5000;
+  --color-ochre-wash: #fcf0d4;
+  --color-brick: #9c2f20;
+  --color-brick-wash: #fbeae6;
+  --color-approved-wash: #e0efe8;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background: var(--color-sheet);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    scroll-padding-top: 5rem;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  p,
+  dd,
+  li {
+    overflow-wrap: anywhere;
+  }
+  button:not(:disabled),
+  summary {
+    cursor: pointer;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-bottle);
+    outline-offset: 2px;
+  }
+  .on-dark :focus-visible {
+    outline-color: #ffffff;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility wide {
+  font-stretch: 116%;
+}
+
+/* La doble raya cierra una suma, como en un libro de cuentas. */
+@utility total-rule {
+  border-top: 4px double var(--color-ink);
+}
+
+@utility skeleton {
+  border-radius: 3px;
+  background: var(--color-desk);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes breathe {
+  to {
+    background: var(--color-rule);
+  }
+}
+
+dialog::backdrop {
+  background: rgb(11 50 39 / 0.45);
+}
